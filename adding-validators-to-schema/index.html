@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON Schema Validators Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .section {
+            margin-bottom: 30px;
+            border: 1px solid #ddd;
+            padding: 20px;
+            border-radius: 5px;
+        }
+        .schema-display {
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 3px;
+            margin: 10px 0;
+            font-family: monospace;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .valid {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .invalid {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        textarea {
+            width: 100%;
+            height: 150px;
+            font-family: monospace;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <h1>JSON Schema Validators Demo</h1>
+    <p>This demo shows how to add validators to a JSON schema (required, min, max) and test them with invalid documents.</p>
+
+    <div class="section">
+        <h2>Schema Definition</h2>
+        <p>The schema defines a user object with the following validators:</p>
+        <ul>
+            <li><strong>name</strong>: required string</li>
+            <li><strong>age</strong>: required integer, minimum 0, maximum 120</li>
+            <li><strong>email</strong>: required string with email pattern</li>
+        </ul>
+        <div class="schema-display" id="schemaDisplay"></div>
+    </div>
+
+    <div class="section">
+        <h2>Test Validation</h2>
+        <p>Enter a JSON document below and click "Validate" to test it against the schema:</p>
+        <textarea id="jsonInput" placeholder='{"name": "John Doe", "age": 30, "email": "john@example.com"}'></textarea>
+        <br>
+        <button onclick="validateJSON()">Validate</button>
+        <button onclick="loadValidExample()">Load Valid Example</button>
+        <button onclick="loadInvalidExample()">Load Invalid Example</button>
+        <div id="validationResult"></div>
+    </div>
+
+    <div class="section">
+        <h2>Automated Tests</h2>
+        <p>Click below to run automated tests with various invalid documents:</p>
+        <button onclick="runTests()">Run All Tests</button>
+        <div id="testResults"></div>
+    </div>
+
+    <script>
+        // Define the JSON schema
+        const schema = {
+            $schema: 'http://json-schema.org/draft-07/schema#',
+            type: 'object',
+            required: ['name', 'age', 'email'],
+            properties: {
+                name: {
+                    type: 'string'
+                },
+                age: {
+                    type: 'integer',
+                    minimum: 0,
+                    maximum: 120
+                },
+                email: {
+                    type: 'string',
+                    pattern: '^[^\s@]+@[^\s@]+\.[^\s@]+$'
+                }
+            }
+        };
+
+        // Simple validation function
+        function validateData(data) {
+            const errors = [];
+
+            // Check required fields
+            if (!data.name) errors.push('Missing required property: name');
+            if (data.age === undefined || data.age === null) errors.push('Missing required property: age');
+            if (!data.email) errors.push('Missing required property: email');
+
+            // Check types and constraints
+            if (data.name !== undefined && typeof data.name !== 'string') {
+                errors.push('name must be string');
+            }
+            if (data.age !== undefined && data.age !== null) {
+                if (typeof data.age !== 'number' || !Number.isInteger(data.age)) {
+                    errors.push('age must be integer');
+                } else if (data.age < 0) {
+                    errors.push('age must be >= 0');
+                } else if (data.age > 120) {
+                    errors.push('age must be <= 120');
+                }
+            }
+            if (data.email !== undefined && typeof data.email !== 'string') {
+                errors.push('email must be string');
+            } else if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+                errors.push('email must match pattern');
+            }
+
+            return {
+                valid: errors.length === 0,
+                errors: errors
+            };
+        }
+
+        // Display schema
+        document.getElementById('schemaDisplay').textContent = JSON.stringify(schema, null, 2);
+
+        function validateJSON() {
+            if (!validator) {
+                document.getElementById('validationResult').innerHTML = '<div class="test-result invalid">Validator not loaded</div>';
+                return;
+            }
+            const input = document.getElementById('jsonInput').value;
+            const resultDiv = document.getElementById('validationResult');
+
+            try {
+                const data = JSON.parse(input);
+                const result = validateData(data);
+
+                if (result.valid) {
+                    resultDiv.innerHTML = '<div class="test-result valid">✓ Valid: Document matches the schema</div>';
+                } else {
+                    resultDiv.innerHTML = `<div class="test-result invalid">✗ Invalid: ${result.errors.join('<br>')}</div>`;
+                }
+            } catch (e) {
+                resultDiv.innerHTML = `<div class="test-result invalid">✗ Invalid JSON: ${e.message}</div>`;
+            }
+        }
+
+        function loadValidExample() {
+            document.getElementById('jsonInput').value = JSON.stringify({
+                name: "John Doe",
+                age: 30,
+                email: "john@example.com"
+            }, null, 2);
+        }
+
+        function loadInvalidExample() {
+            document.getElementById('jsonInput').value = JSON.stringify({
+                name: "Jane Doe",
+                age: 150,
+                email: "invalid-email"
+            }, null, 2);
+        }
+
+        function runTests() {
+            if (!validator) {
+                document.getElementById('testResults').innerHTML = '<div class="test-result invalid">Validator not loaded</div>';
+                return;
+            }
+            const testResultsDiv = document.getElementById('testResults');
+            testResultsDiv.innerHTML = '<h3>Test Results:</h3>';
+
+            const testCases = [
+                {
+                    name: 'Valid document',
+                    data: { name: 'John Doe', age: 30, email: 'john@example.com' },
+                    expected: true
+                },
+                {
+                    name: 'Missing required field (email)',
+                    data: { name: 'Jane Doe', age: 25 },
+                    expected: false
+                },
+                {
+                    name: 'Age too high (max 120)',
+                    data: { name: 'Bob', age: 150, email: 'bob@example.com' },
+                    expected: false
+                },
+                {
+                    name: 'Age negative (min 0)',
+                    data: { name: 'Alice', age: -5, email: 'alice@example.com' },
+                    expected: false
+                },
+                {
+                    name: 'Invalid email pattern',
+                    data: { name: 'Charlie', age: 40, email: 'invalid-email' },
+                    expected: false
+                },
+                {
+                    name: 'Wrong type for name',
+                    data: { name: 123, age: 35, email: 'test@example.com' },
+                    expected: false
+                },
+                {
+                    name: 'Age not integer',
+                    data: { name: 'David', age: 25.5, email: 'david@example.com' },
+                    expected: false
+                }
+            ];
+
+            testCases.forEach((testCase, index) => {
+                const result = validateData(testCase.data);
+                const passed = result.valid === testCase.expected;
+
+                const resultClass = passed ? 'valid' : 'invalid';
+                const status = passed ? '✓ PASS' : '✗ FAIL';
+
+                let errorMsg = '';
+                if (!result.valid) {
+                    errorMsg = ': ' + result.errors.join(', ');
+                }
+
+                testResultsDiv.innerHTML += `<div class="test-result ${resultClass}">${status} ${testCase.name}${errorMsg}</div>`;
+            });
+        }
+
+        // Load a valid example on page load
+        loadValidExample();
+    </script>
+</body>
+</html>
